@@ -2,11 +2,11 @@ import Foundation
 import Cocoa
 
 struct GestureRecognizer {
-    // Number of points to resample to for comparison
-    static let resampleCount = 64
+    // Number of points to resample to for comparison (fewer = more forgiving)
+    static let resampleCount = 32
     
-    // Threshold for considering gestures a match (lower = stricter)
-    static let matchThreshold: CGFloat = 0.15
+    // Threshold for considering gestures a match (higher = more lenient)
+    static let matchThreshold: CGFloat = 0.35
     
     /// Attempts to find a matching spell for the given gesture points
     /// Returns the matched spell if found, nil otherwise
