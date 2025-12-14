@@ -122,7 +122,7 @@ class SparkleView: NSView {
     }
     
     func createSparklesAt(_ position: NSPoint, burst: Bool = false) {
-        let numSparkles = burst ? 1 : Int.random(in: 3...6)
+        let numSparkles = burst ? 1 : Int.random(in: 1...3)
         
         for _ in 0..<numSparkles {
             let angle = CGFloat.random(in: 0...(2 * .pi))
@@ -152,7 +152,7 @@ class SparkleView: NSView {
         }
         
         // Create pixie dust trail
-        for _ in 0..<2 {
+        for _ in 0..<1 {
             let dust = Sparkle(
                 position: position,
                 velocity: NSPoint(
