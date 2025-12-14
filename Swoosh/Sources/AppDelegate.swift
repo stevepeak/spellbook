@@ -7,6 +7,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
     var aboutWindow: NSWindow?
     var gestureInputWindow: GestureInputWindow?
+    var spellListWindow: SpellListWindow?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Setup main application menu bar
@@ -21,6 +22,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Create status bar menu
         let menu = NSMenu()
         menu.addItem(NSMenuItem(title: "Hold ESC to activate magic wand", action: nil, keyEquivalent: ""))
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(NSMenuItem(title: "📖 Spell Book", action: #selector(showSpellBook), keyEquivalent: "b"))
         menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: "About Swoosh", action: #selector(showAbout), keyEquivalent: ""))
         menu.addItem(NSMenuItem.separator())
@@ -123,12 +126,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func showGestureInputWindow(with points: [NSPoint]) {
+        // Always create a new window for each gesture
         gestureInputWindow = GestureInputWindow(gesturePoints: points)
         
-        gestureInputWindow?.onSave = { [weak self] text in
-            print("✨ Gesture saved with command: \(text)")
-            // Here you can save the gesture and associated text
-            self?.gestureInputWindow = nil
+        gestureInputWindow?.onSave = { _ in
+            print("✨ Spell saved!")
+            // Don't nil out here - onViewSpells will be called right after
         }
         
         gestureInputWindow?.onCancel = { [weak self] in
@@ -136,8 +139,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.gestureInputWindow = nil
         }
         
+        gestureInputWindow?.onViewSpells = { [weak self] in
+            self?.gestureInputWindow = nil
+            self?.showSpellBook()
+        }
+        
         // Use the focusTextView method which handles activation properly
         gestureInputWindow?.focusTextView()
+    }
+    
+    @objc func showSpellBook() {
+        if spellListWindow == nil {
+            spellListWindow = SpellListWindow()
+        }
+        spellListWindow?.showWindow()
     }
     
     func hideOverlay() {
@@ -164,6 +179,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
         appMenu.addItem(NSMenuItem(title: "About Swoosh", action: #selector(showAbout), keyEquivalent: ""))
+        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(NSMenuItem(title: "Spell Book", action: #selector(showSpellBook), keyEquivalent: "b"))
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(NSMenuItem(title: "Quit Swoosh", action: #selector(quitApp), keyEquivalent: "q"))
         appMenuItem.submenu = appMenu

@@ -19,20 +19,22 @@ A magical macOS desktop app that lets you create sparkles and pixie dust effects
 
 ## Building & Running
 
-### Using Swift Package Manager
+### Development
 
 ```bash
-cd Swoosh
-swift build
-swift run
+bun run dev
 ```
 
-### Or Build a Release
+### Build Only
 
 ```bash
-cd Swoosh
-swift build -c release
-.build/release/Swoosh
+bun run build
+```
+
+### Run
+
+```bash
+bun run start
 ```
 
 ## Requirements

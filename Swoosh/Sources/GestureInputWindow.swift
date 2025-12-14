@@ -136,10 +136,14 @@ class GestureInputWindow: NSWindow {
     var gesturePreviewView: GesturePreviewView!
     var textView: NSTextView!
     var scrollView: NSScrollView!
+    var nameField: NSTextField!
+    var currentGesturePoints: [NSPoint] = []
     var onSave: ((String) -> Void)?
     var onCancel: (() -> Void)?
+    var onViewSpells: (() -> Void)?
     
     init(gesturePoints: [NSPoint]) {
+        self.currentGesturePoints = gesturePoints
         let windowWidth: CGFloat = 800
         let windowHeight: CGFloat = 500
         
@@ -209,12 +213,38 @@ class GestureInputWindow: NSWindow {
         
         contentView.addSubview(leftContainer)
         
+        // Spell name field at the top
+        let nameLabel = NSTextField(labelWithString: "Spell Name")
+        nameLabel.font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        nameLabel.textColor = NSColor(white: 0.5, alpha: 1.0)
+        nameLabel.frame = NSRect(x: dividerX + padding / 2, y: contentView.bounds.height - padding - 16, width: 100, height: 16)
+        nameLabel.autoresizingMask = [.minYMargin]
+        contentView.addSubview(nameLabel)
+        
+        nameField = NSTextField()
+        nameField.frame = NSRect(
+            x: dividerX + padding / 2,
+            y: contentView.bounds.height - padding - 48,
+            width: dividerX - padding * 1.5,
+            height: 28
+        )
+        nameField.font = NSFont.systemFont(ofSize: 14)
+        nameField.textColor = .white
+        nameField.backgroundColor = NSColor(white: 0.08, alpha: 1.0)
+        nameField.isBordered = false
+        nameField.focusRingType = .none
+        nameField.wantsLayer = true
+        nameField.layer?.cornerRadius = 6
+        nameField.autoresizingMask = [.width, .minYMargin, .minXMargin]
+        nameField.placeholderString = "Enter a name for this spell..."
+        contentView.addSubview(nameField)
+        
         // Right side - Text Input
         let rightContainer = NSView(frame: NSRect(
             x: dividerX + padding / 2,
             y: padding + 50,
             width: dividerX - padding * 1.5,
-            height: contentView.bounds.height - padding * 2 - 50
+            height: contentView.bounds.height - padding * 2 - 100  // More room for name field
         ))
         rightContainer.wantsLayer = true
         rightContainer.autoresizingMask = [.width, .height, .minXMargin]
@@ -308,6 +338,15 @@ class GestureInputWindow: NSWindow {
         cancelButton.keyEquivalent = "\u{1b}" // ESC key
         buttonContainer.addSubview(cancelButton)
         
+        // View Spell Book button (centered)
+        let spellBookButton = NSButton(frame: NSRect(x: (buttonContainer.bounds.width - 140) / 2, y: 5, width: 140, height: 30))
+        spellBookButton.title = "📖 Spell Book"
+        spellBookButton.bezelStyle = .rounded
+        spellBookButton.target = self
+        spellBookButton.action = #selector(viewSpellsAction)
+        spellBookButton.autoresizingMask = [.minXMargin, .maxXMargin]
+        buttonContainer.addSubview(spellBookButton)
+        
         // Save button
         let saveButton = NSButton(frame: NSRect(x: buttonContainer.bounds.width - 100, y: 5, width: 100, height: 30))
         saveButton.title = "Save"
@@ -346,14 +385,28 @@ class GestureInputWindow: NSWindow {
     }
     
     @objc func saveAction() {
-        let text = textView.string
-        onSave?(text)
-        close()
+        let name = nameField.stringValue
+        let command = textView.string
+        
+        // Create and save the spell
+        let spell = Spell(name: name, command: command, gesturePoints: currentGesturePoints)
+        SpellStorage.shared.addSpell(spell)
+        
+        onSave?(command)
+        
+        // Navigate to spell book after saving (don't just close)
+        onViewSpells?()
+        orderOut(nil)  // Hide this window without triggering close()
     }
     
     @objc func cancelAction() {
         onCancel?()
         close()
+    }
+    
+    @objc func viewSpellsAction() {
+        onViewSpells?()
+        orderOut(nil)  // Hide this window without triggering close()
     }
     
     override var canBecomeKey: Bool { true }
