@@ -6,30 +6,52 @@ struct GestureRecognizer {
     static let resampleCount = 32
     
     // Threshold for considering gestures a match (higher = more lenient)
-    static let matchThreshold: CGFloat = 0.35
+    // 0.25 is a good balance - not too strict, not too loose
+    static let matchThreshold: CGFloat = 0.25
+    
+    // Minimum points required for a valid spell gesture
+    static let minPointsRequired = 10
     
     /// Attempts to find a matching spell for the given gesture points
     /// Returns the matched spell if found, nil otherwise
     static func findMatchingSpell(for gesturePoints: [NSPoint]) -> Spell? {
-        guard gesturePoints.count > 5 else { return nil }
+        // Need enough points for a meaningful gesture
+        guard gesturePoints.count >= minPointsRequired else {
+            print("🔍 Gesture too short (\(gesturePoints.count) points), skipping match")
+            return nil
+        }
         
         let normalizedInput = normalizeGesture(gesturePoints)
         let spells = SpellStorage.shared.getAllSpells()
+        
+        guard !spells.isEmpty else {
+            print("🔍 No saved spells to match against")
+            return nil
+        }
         
         var bestMatch: Spell? = nil
         var bestScore: CGFloat = CGFloat.greatestFiniteMagnitude
         
         for spell in spells {
             let spellPoints = spell.nsPoints
-            guard spellPoints.count > 5 else { continue }
+            // Saved spell also needs enough points
+            guard spellPoints.count >= minPointsRequired else { continue }
             
             let normalizedSpell = normalizeGesture(spellPoints)
             let score = compareGestures(normalizedInput, normalizedSpell)
+            
+            print("🔍 Comparing to '\(spell.name)': score = \(String(format: "%.3f", score)) (threshold: \(matchThreshold))")
             
             if score < matchThreshold && score < bestScore {
                 bestScore = score
                 bestMatch = spell
             }
+        }
+        
+        if let match = bestMatch {
+            print("✅ Best match: '\(match.name)' with score \(String(format: "%.3f", bestScore))")
+        } else {
+            print("❌ No match found (best score was \(String(format: "%.3f", bestScore)))")
         }
         
         return bestMatch

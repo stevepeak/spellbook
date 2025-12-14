@@ -118,14 +118,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Deactivate magic mode first
         deactivateMagicMode()
         
+        print("🪄 Gesture completed with \(points.count) points")
+        
         // Check if this gesture matches an existing spell
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            if let matchedSpell = GestureRecognizer.findMatchingSpell(for: points) {
+            guard let self = self else { return }
+            
+            let matchedSpell = GestureRecognizer.findMatchingSpell(for: points)
+            
+            if let spell = matchedSpell {
                 // Spell matched! Show notification
-                self?.showSpellMatchedNotification(spell: matchedSpell)
+                print("🎯 Matched spell: \(spell.name)")
+                self.showSpellMatchedNotification(spell: spell)
             } else {
-                // No match - show spell book for new spell creation
-                self?.showSpellBookWithNewSpell(gesturePoints: points)
+                // No match - ALWAYS show spell book for new spell creation
+                print("📝 No match - opening spell editor")
+                self.showSpellBookWithNewSpell(gesturePoints: points)
             }
         }
     }
@@ -206,9 +214,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func showSpellBookWithNewSpell(gesturePoints: [NSPoint]) {
-        if spellListWindow == nil {
-            spellListWindow = SpellListWindow()
-        }
+        print("📖 Opening spell book with new spell...")
+        
+        // Always create a fresh window to avoid state issues
+        spellListWindow = SpellListWindow()
         
         spellListWindow?.onNewSpellSaved = {
             print("✨ Spell saved!")
@@ -219,6 +228,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         
         spellListWindow?.showWindowWithNewSpell(gesturePoints: gesturePoints)
+        print("📖 Spell book window shown")
     }
     
     @objc func showSpellBook() {
