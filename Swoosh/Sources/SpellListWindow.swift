@@ -69,10 +69,18 @@ class SpellListWindow: NSWindow {
     var emptyStateLabel: NSTextField!
     var deleteButton: NSButton!
     var saveButton: NSButton!
+    var cancelButton: NSButton!
+    var detailTitleLabel: NSTextField!
     
     var spells: [Spell] = []
     var selectedSpell: Spell?
     var onSpellSelected: ((Spell) -> Void)?
+    
+    // New spell creation
+    var isCreatingNewSpell = false
+    var newSpellGesturePoints: [NSPoint] = []
+    var onNewSpellSaved: (() -> Void)?
+    var onNewSpellCancelled: (() -> Void)?
     
     init() {
         let windowWidth: CGFloat = 900
@@ -326,14 +334,33 @@ class SpellListWindow: NSWindow {
         deleteButton.autoresizingMask = [.maxXMargin]
         detailView.addSubview(deleteButton)
         
+        // Cancel button (for new spell creation)
+        cancelButton = NSButton(frame: NSRect(x: detailPadding, y: 20, width: 100, height: 32))
+        cancelButton.title = "Cancel"
+        cancelButton.bezelStyle = .rounded
+        cancelButton.target = self
+        cancelButton.action = #selector(cancelNewSpell)
+        cancelButton.isHidden = true
+        cancelButton.autoresizingMask = [.maxXMargin]
+        detailView.addSubview(cancelButton)
+        
         saveButton = NSButton(frame: NSRect(x: detailWidth - detailPadding - 100, y: 20, width: 100, height: 32))
-        saveButton.title = "Save Changes"
+        saveButton.title = "Save"
         saveButton.bezelStyle = .rounded
         saveButton.target = self
         saveButton.action = #selector(saveChanges)
         saveButton.isHidden = true
         saveButton.autoresizingMask = [.minXMargin]
         detailView.addSubview(saveButton)
+        
+        // Detail title label (for "New Spell" vs editing)
+        detailTitleLabel = NSTextField(labelWithString: "")
+        detailTitleLabel.font = NSFont.systemFont(ofSize: 18, weight: .bold)
+        detailTitleLabel.textColor = NSColor(red: 1.0, green: 0.84, blue: 0.0, alpha: 1.0)
+        detailTitleLabel.frame = NSRect(x: detailPadding, y: detailHeight - 30, width: detailWidth - detailPadding * 2, height: 24)
+        detailTitleLabel.autoresizingMask = [.width, .minYMargin]
+        detailTitleLabel.isHidden = true
+        detailView.addSubview(detailTitleLabel)
     }
     
     func loadSpells() {
@@ -350,13 +377,19 @@ class SpellListWindow: NSWindow {
     }
     
     func showEmptyState() {
+        isCreatingNewSpell = false
+        newSpellGesturePoints = []
+        selectedSpell = nil
+        
         emptyStateLabel.isHidden = false
+        detailTitleLabel.isHidden = true
         
         // Hide detail views
         nameField.isHidden = true
         gesturePreviewView.isHidden = true
         commandScrollView.isHidden = true
         deleteButton.isHidden = true
+        cancelButton.isHidden = true
         saveButton.isHidden = true
         
         // Hide labels
@@ -364,8 +397,11 @@ class SpellListWindow: NSWindow {
     }
     
     func showSpellDetail(_ spell: Spell) {
+        isCreatingNewSpell = false
+        newSpellGesturePoints = []
         selectedSpell = spell
         emptyStateLabel.isHidden = true
+        detailTitleLabel.isHidden = true
         
         // Show detail views
         nameField.isHidden = false
@@ -377,11 +413,65 @@ class SpellListWindow: NSWindow {
         commandScrollView.isHidden = false
         commandTextView.string = spell.command
         
+        // Show delete button, hide cancel (for existing spells)
         deleteButton.isHidden = false
+        cancelButton.isHidden = true
         saveButton.isHidden = false
+        saveButton.title = "Save Changes"
         
         // Show labels
         detailView.subviews.filter { $0.tag >= 100 && $0.tag <= 102 }.forEach { $0.isHidden = false }
+    }
+    
+    func showNewSpellCreation(gesturePoints: [NSPoint]) {
+        isCreatingNewSpell = true
+        newSpellGesturePoints = gesturePoints
+        selectedSpell = nil
+        
+        // Deselect any selected spell in the list
+        tableView.deselectAll(nil)
+        
+        emptyStateLabel.isHidden = true
+        detailTitleLabel.isHidden = false
+        detailTitleLabel.stringValue = "✨ New Spell"
+        
+        // Show detail views with empty values
+        nameField.isHidden = false
+        nameField.stringValue = ""
+        nameField.placeholderString = "Enter spell name..."
+        
+        gesturePreviewView.isHidden = false
+        gesturePreviewView.gesturePoints = gesturePoints
+        
+        commandScrollView.isHidden = false
+        commandTextView.string = ""
+        
+        // Show cancel button, hide delete (for new spells)
+        deleteButton.isHidden = true
+        cancelButton.isHidden = false
+        saveButton.isHidden = false
+        saveButton.title = "Save Spell"
+        
+        // Show labels
+        detailView.subviews.filter { $0.tag >= 100 && $0.tag <= 102 }.forEach { $0.isHidden = false }
+        
+        // Focus the name field
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.makeFirstResponder(self?.nameField)
+        }
+    }
+    
+    @objc func cancelNewSpell() {
+        isCreatingNewSpell = false
+        newSpellGesturePoints = []
+        onNewSpellCancelled?()
+        
+        // Return to normal state
+        if spells.isEmpty {
+            showEmptyState()
+        } else {
+            tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        }
     }
     
     @objc func deleteSpell() {
@@ -408,19 +498,48 @@ class SpellListWindow: NSWindow {
     }
     
     @objc func saveChanges() {
-        guard var spell = selectedSpell else { return }
-        
-        spell.name = nameField.stringValue
-        spell.command = commandTextView.string
-        
-        SpellStorage.shared.updateSpell(spell)
-        selectedSpell = spell
-        
-        // Show brief save confirmation
-        let originalTitle = saveButton.title
-        saveButton.title = "Saved ✓"
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            self?.saveButton.title = originalTitle
+        if isCreatingNewSpell {
+            // Create new spell
+            let name = nameField.stringValue
+            let command = commandTextView.string
+            
+            let spell = Spell(name: name, command: command, gesturePoints: newSpellGesturePoints)
+            SpellStorage.shared.addSpell(spell)
+            
+            isCreatingNewSpell = false
+            newSpellGesturePoints = []
+            onNewSpellSaved?()
+            
+            // Reload and select the new spell
+            loadSpells()
+            if let index = spells.firstIndex(where: { $0.id == spell.id }) {
+                tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+            }
+            
+            // Show brief save confirmation
+            saveButton.title = "Saved ✓"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                self?.saveButton.title = "Save Changes"
+            }
+        } else {
+            // Update existing spell
+            guard var spell = selectedSpell else { return }
+            
+            spell.name = nameField.stringValue
+            spell.command = commandTextView.string
+            
+            SpellStorage.shared.updateSpell(spell)
+            selectedSpell = spell
+            
+            // Reload to update the list
+            loadSpells()
+            
+            // Show brief save confirmation
+            let originalTitle = saveButton.title
+            saveButton.title = "Saved ✓"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                self?.saveButton.title = originalTitle
+            }
         }
     }
     
@@ -432,9 +551,22 @@ class SpellListWindow: NSWindow {
         
         // Refresh the spell list and select the first one (most recent)
         loadSpells()
-        if !spells.isEmpty {
+        if !isCreatingNewSpell && !spells.isEmpty {
             tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         }
+    }
+    
+    func showWindowWithNewSpell(gesturePoints: [NSPoint]) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        self.makeKeyAndOrderFront(nil)
+        self.orderFrontRegardless()
+        
+        // Refresh the spell list first
+        loadSpells()
+        
+        // Show new spell creation UI
+        showNewSpellCreation(gesturePoints: gesturePoints)
     }
     
     override func close() {

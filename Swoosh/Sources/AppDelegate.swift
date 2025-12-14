@@ -6,7 +6,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var isEscapeHeld = false
     var statusItem: NSStatusItem?
     var aboutWindow: NSWindow?
-    var gestureInputWindow: GestureInputWindow?
     var spellListWindow: SpellListWindow?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -56,8 +55,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Local monitor for key events when app is active
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
-            // Don't intercept ESC if gesture input window is visible
-            if self?.gestureInputWindow != nil {
+            // Don't intercept ESC if spell list window is visible
+            if self?.spellListWindow?.isVisible == true {
                 return event
             }
             
@@ -119,33 +118,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Deactivate magic mode first
         deactivateMagicMode()
         
-        // Show the gesture input window after a short delay to let sparkles settle
+        // Show the spell book with new spell creation after a short delay
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            self?.showGestureInputWindow(with: points)
+            self?.showSpellBookWithNewSpell(gesturePoints: points)
         }
     }
     
-    func showGestureInputWindow(with points: [NSPoint]) {
-        // Always create a new window for each gesture
-        gestureInputWindow = GestureInputWindow(gesturePoints: points)
+    func showSpellBookWithNewSpell(gesturePoints: [NSPoint]) {
+        if spellListWindow == nil {
+            spellListWindow = SpellListWindow()
+        }
         
-        gestureInputWindow?.onSave = { _ in
+        spellListWindow?.onNewSpellSaved = {
             print("✨ Spell saved!")
-            // Don't nil out here - onViewSpells will be called right after
         }
         
-        gestureInputWindow?.onCancel = { [weak self] in
-            print("Gesture cancelled")
-            self?.gestureInputWindow = nil
+        spellListWindow?.onNewSpellCancelled = {
+            print("New spell cancelled")
         }
         
-        gestureInputWindow?.onViewSpells = { [weak self] in
-            self?.gestureInputWindow = nil
-            self?.showSpellBook()
-        }
-        
-        // Use the focusTextView method which handles activation properly
-        gestureInputWindow?.focusTextView()
+        spellListWindow?.showWindowWithNewSpell(gesturePoints: gesturePoints)
     }
     
     @objc func showSpellBook() {

@@ -3,6 +3,7 @@
   "scripts": {
     "build": "cd Swoosh && swift build",
     "start": "cd Swoosh && swift run",
-    "dev": "cd Swoosh && swift build && swift run"
+    "dev": "cd Swoosh && swift build && swift run",
+    "watch": "watchexec -w Swoosh/Sources -r -- 'cd Swoosh && swift build && swift run'"
   }
 }
