@@ -7,8 +7,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
     var aboutWindow: NSWindow?
     var spellListWindow: SpellListWindow?
+    var matchingIndicatorWindow: NSWindow?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Set as accessory app (menu bar only, no dock icon)
+        NSApp.setActivationPolicy(.accessory)
+        
         // Setup main application menu bar
         setupMainMenu()
         
@@ -20,13 +24,37 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Create status bar menu
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Hold ESC to activate magic wand", action: nil, keyEquivalent: ""))
+        
+        // Spellbook
+        menu.addItem(NSMenuItem(title: "Spellbook", action: #selector(showSpellBook), keyEquivalent: "b"))
+        
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "📖 Spell Book", action: #selector(showSpellBook), keyEquivalent: "b"))
+        
+        // Check for updates (disabled)
+        let checkUpdatesItem = NSMenuItem(title: "Check for Updates...", action: nil, keyEquivalent: "")
+        checkUpdatesItem.isEnabled = false
+        menu.addItem(checkUpdatesItem)
+        
+        // Help (disabled)
+        let helpItem = NSMenuItem(title: "Help", action: nil, keyEquivalent: "")
+        helpItem.isEnabled = false
+        menu.addItem(helpItem)
+        
+        // Share (disabled)
+        let shareItem = NSMenuItem(title: "Share", action: nil, keyEquivalent: "")
+        shareItem.isEnabled = false
+        menu.addItem(shareItem)
+        
+        // Give Feedback (disabled)
+        let feedbackItem = NSMenuItem(title: "Give Feedback", action: nil, keyEquivalent: "")
+        feedbackItem.isEnabled = false
+        menu.addItem(feedbackItem)
+        
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "About Swoosh", action: #selector(showAbout), keyEquivalent: ""))
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Quit Swoosh", action: #selector(quitApp), keyEquivalent: "q"))
+        
+        // Quit Spellbook
+        menu.addItem(NSMenuItem(title: "Quit Spellbook", action: #selector(quitApp), keyEquivalent: "q"))
+        
         statusItem?.menu = menu
         
         // Request accessibility permissions
@@ -120,11 +148,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         print("🪄 Gesture completed with \(points.count) points")
         
+        // Show matching indicator immediately
+        showMatchingIndicator()
+        
         // Check if this gesture matches an existing spell
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             guard let self = self else { return }
             
             let matchedSpell = GestureRecognizer.findMatchingSpell(for: points)
+            
+            // Hide the matching indicator
+            self.hideMatchingIndicator()
             
             if let spell = matchedSpell {
                 // Spell matched! Show notification
@@ -242,6 +276,52 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         overlayWindow?.hideOverlay()
     }
     
+    func showMatchingIndicator() {
+        // Create a simple "matching..." indicator window
+        if matchingIndicatorWindow == nil {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 200, height: 60),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            window.backgroundColor = .clear
+            window.isOpaque = false
+            window.level = .floating
+            window.hasShadow = true
+            
+            let contentView = NSView(frame: window.contentView!.bounds)
+            contentView.wantsLayer = true
+            contentView.layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.9).cgColor
+            contentView.layer?.cornerRadius = 12
+            
+            let label = NSTextField(labelWithString: "🔮 Matching...")
+            label.font = NSFont.systemFont(ofSize: 16, weight: .medium)
+            label.textColor = .white
+            label.alignment = .center
+            label.frame = NSRect(x: 0, y: 15, width: 200, height: 30)
+            contentView.addSubview(label)
+            
+            window.contentView = contentView
+            matchingIndicatorWindow = window
+        }
+        
+        // Position at top center
+        if let screen = NSScreen.main {
+            let screenFrame = screen.visibleFrame
+            let x = screenFrame.midX - 100
+            let y = screenFrame.maxY - 100
+            matchingIndicatorWindow?.setFrameOrigin(NSPoint(x: x, y: y))
+        }
+        
+        matchingIndicatorWindow?.alphaValue = 1
+        matchingIndicatorWindow?.orderFront(nil)
+    }
+    
+    func hideMatchingIndicator() {
+        matchingIndicatorWindow?.orderOut(nil)
+    }
+    
     @objc func quitApp() {
         NSApplication.shared.terminate(nil)
     }
@@ -258,14 +338,36 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func setupMainMenu() {
         let mainMenu = NSMenu()
         
-        // Application menu (Swoosh)
+        // Application menu (Spellbook)
         let appMenuItem = NSMenuItem()
-        let appMenu = NSMenu()
-        appMenu.addItem(NSMenuItem(title: "About Swoosh", action: #selector(showAbout), keyEquivalent: ""))
+        let appMenu = NSMenu(title: "Spellbook")
+        
+        appMenu.addItem(NSMenuItem(title: "Spellbook", action: #selector(showSpellBook), keyEquivalent: "b"))
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(NSMenuItem(title: "Spell Book", action: #selector(showSpellBook), keyEquivalent: "b"))
+        
+        // Check for updates (disabled)
+        let checkUpdatesItem = NSMenuItem(title: "Check for Updates...", action: nil, keyEquivalent: "")
+        checkUpdatesItem.isEnabled = false
+        appMenu.addItem(checkUpdatesItem)
+        
+        // Help (disabled)
+        let helpItem = NSMenuItem(title: "Help", action: nil, keyEquivalent: "")
+        helpItem.isEnabled = false
+        appMenu.addItem(helpItem)
+        
+        // Share (disabled)
+        let shareItem = NSMenuItem(title: "Share", action: nil, keyEquivalent: "")
+        shareItem.isEnabled = false
+        appMenu.addItem(shareItem)
+        
+        // Give Feedback (disabled)
+        let feedbackItem = NSMenuItem(title: "Give Feedback", action: nil, keyEquivalent: "")
+        feedbackItem.isEnabled = false
+        appMenu.addItem(feedbackItem)
+        
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(NSMenuItem(title: "Quit Swoosh", action: #selector(quitApp), keyEquivalent: "q"))
+        appMenu.addItem(NSMenuItem(title: "Quit Spellbook", action: #selector(quitApp), keyEquivalent: "q"))
+        
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
         

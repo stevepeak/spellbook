@@ -100,18 +100,24 @@ class SparkleView: NSView {
     
     override func mouseUp(with event: NSEvent) {
         isMouseDown = false
-        // Create a burst of sparkles on release
+        
+        // Create a burst of sparkles on release (only if active)
         if isActive {
             for _ in 0..<20 {
                 createSparklesAt(event.locationInWindow, burst: true)
             }
-            
-            // Notify gesture complete if we have enough points
-            if gesturePoints.count > 5 {
-                let capturedPoints = gesturePoints
-                gesturePoints = []
-                onGestureComplete?(capturedPoints)
-            }
+        }
+        
+        // ALWAYS check for gesture completion - even if ESC was released before mouse
+        // This fixes the race condition where releasing ESC before mouse loses the gesture
+        if gesturePoints.count > 5 {
+            let capturedPoints = gesturePoints
+            gesturePoints = []
+            print("🔮 Gesture captured with \(capturedPoints.count) points, triggering completion...")
+            onGestureComplete?(capturedPoints)
+        } else if gesturePoints.count > 0 {
+            print("🔮 Gesture too short (\(gesturePoints.count) points), discarding")
+            gesturePoints = []
         }
     }
     
