@@ -5,9 +5,9 @@ struct GestureRecognizer {
     // Number of points to resample to for comparison (fewer = more forgiving)
     static let resampleCount = 32
     
-    // Threshold for considering gestures a match (higher = more lenient)
-    // 0.25 is a good balance - not too strict, not too loose
-    static let matchThreshold: CGFloat = 0.25
+    // Threshold for considering gestures a match (lower = stricter, fewer false positives)
+    // 0.15 requires a closer match to the saved spell
+    static let matchThreshold: CGFloat = 0.15
     
     // Minimum points required for a valid spell gesture
     static let minPointsRequired = 10
