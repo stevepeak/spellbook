@@ -118,10 +118,91 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Deactivate magic mode first
         deactivateMagicMode()
         
-        // Show the spell book with new spell creation after a short delay
+        // Check if this gesture matches an existing spell
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            self?.showSpellBookWithNewSpell(gesturePoints: points)
+            if let matchedSpell = GestureRecognizer.findMatchingSpell(for: points) {
+                // Spell matched! Show notification
+                self?.showSpellMatchedNotification(spell: matchedSpell)
+            } else {
+                // No match - show spell book for new spell creation
+                self?.showSpellBookWithNewSpell(gesturePoints: points)
+            }
         }
+    }
+    
+    func showSpellMatchedNotification(spell: Spell) {
+        let spellName = spell.name.isEmpty ? "Untitled Spell" : spell.name
+        
+        // Create a floating notification window
+        let notificationWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 350, height: 100),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        notificationWindow.backgroundColor = .clear
+        notificationWindow.isOpaque = false
+        notificationWindow.level = .floating
+        notificationWindow.hasShadow = true
+        
+        // Create content view
+        let contentView = NSView(frame: notificationWindow.contentView!.bounds)
+        contentView.wantsLayer = true
+        contentView.layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.95).cgColor
+        contentView.layer?.cornerRadius = 16
+        contentView.layer?.borderWidth = 2
+        contentView.layer?.borderColor = NSColor(red: 1.0, green: 0.84, blue: 0.0, alpha: 0.8).cgColor
+        
+        // Magic wand emoji
+        let emojiLabel = NSTextField(labelWithString: "🪄")
+        emojiLabel.font = NSFont.systemFont(ofSize: 32)
+        emojiLabel.frame = NSRect(x: 20, y: 30, width: 50, height: 40)
+        contentView.addSubview(emojiLabel)
+        
+        // Title
+        let titleLabel = NSTextField(labelWithString: "Spell Matched!")
+        titleLabel.font = NSFont.systemFont(ofSize: 18, weight: .bold)
+        titleLabel.textColor = NSColor(red: 1.0, green: 0.84, blue: 0.0, alpha: 1.0)
+        titleLabel.frame = NSRect(x: 75, y: 55, width: 250, height: 25)
+        contentView.addSubview(titleLabel)
+        
+        // Spell name
+        let nameLabel = NSTextField(labelWithString: spellName)
+        nameLabel.font = NSFont.systemFont(ofSize: 14)
+        nameLabel.textColor = .white
+        nameLabel.frame = NSRect(x: 75, y: 30, width: 250, height: 20)
+        contentView.addSubview(nameLabel)
+        
+        notificationWindow.contentView = contentView
+        
+        // Position at top center of screen
+        if let screen = NSScreen.main {
+            let screenFrame = screen.visibleFrame
+            let x = screenFrame.midX - 175
+            let y = screenFrame.maxY - 130
+            notificationWindow.setFrameOrigin(NSPoint(x: x, y: y))
+        }
+        
+        // Show with animation
+        notificationWindow.alphaValue = 0
+        notificationWindow.orderFront(nil)
+        
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.3
+            notificationWindow.animator().alphaValue = 1
+        }
+        
+        // Auto-dismiss after 2 seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.3
+                notificationWindow.animator().alphaValue = 0
+            }, completionHandler: {
+                notificationWindow.orderOut(nil)
+            })
+        }
+        
+        print("✨ Spell matched: \(spellName)")
     }
     
     func showSpellBookWithNewSpell(gesturePoints: [NSPoint]) {
